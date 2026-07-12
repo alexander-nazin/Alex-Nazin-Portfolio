@@ -65,7 +65,7 @@ export const metadata: Metadata = {
   },
   verification: {
     // You can replace the placeholder string below with your code when you register on Google Search Console
-    google: 'YOUR_GOOGLE_VERIFICATION_CODE_HERE', 
+    google: 'W8VT-CJRs7z90Et5CanBVs0Fkd9nyx_lv2G5dL1KeyA', 
   },
 }
 
