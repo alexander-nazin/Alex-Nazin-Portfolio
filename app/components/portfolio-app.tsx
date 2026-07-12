@@ -202,18 +202,26 @@ const PROJECTS: Project[] = [
   },
   {
     id: 7,
-    title: 'Bank Hapoalim: Financial Security Training',
-    category: 'Simulation',
+    title: 'Bank Hapoalim: Economics of Emotions - A Financial Awareness Video Series',
+    category: 'Video Series',
     description: '',
     thumbnail: '/images/thumbnails/bankhapoalim.webp',
+    videoSrc:
+      'https://res.cloudinary.com/dg4ayusok/video/upload/v1783855649/Hapoalim_Ready_nnz2um.mp4',
     caseStudy: {
       challenge:
-        'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud.',
+        'Help a broad public audience recognize how their emotions influence their spending decisions.',
       approach:
-        'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia.',
-      roles: ['Simulation Design', 'Scriptwriting', 'Storyboarding'],
+        'Ten short, animated videos, each built around a different feeling – guilt, fear, excitement, love, shame – and how it shapes buying behavior. Same structure every episode: a relatable scenario, what\'s actually happening beneath the surface, and a practical takeaway.',
+      roles: ['Visual Direction & Storyboarding', 'Vyond Animation'],
       result:
-        'At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis praesentium voluptatum deleniti atque corrupti quos dolores et quas molestias excepturi sint.'
+        'A public-facing awareness series that makes the emotional side of spending accessible to a broad, non-expert audience. Live since 2020 — still up on fingrow.co.il.',
+      links: [
+        {
+          label: 'Full Series',
+          url: 'https://www.fingrow.co.il/he/_content/_campaigns/3021'
+        }
+      ]
     }
   },
   {
