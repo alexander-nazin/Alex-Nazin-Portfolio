@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { motion, useTransform, type MotionValue } from 'framer-motion'
 
 /**
@@ -142,22 +142,32 @@ export default function WorkTransition({ geometry, riseProgress, zoomProgress, r
   const maxScale = geometry?.maxScale ?? 20
 
   // Zoom in log space so it feels like constant forward motion, accelerating slightly
-  const layerScale = useTransform(zoomProgress, (p) =>
-    reduceMotion ? 1 : Math.pow(maxScale, easeZoom(p))
-  )
   // The layer is removed once the ring has cleared the screen
   const layerVisibility = useTransform(zoomProgress, (p) => (p >= 0.999 ? 'hidden' : 'visible'))
   const layerOpacity = useTransform(zoomProgress, (p) => (reduceMotion ? 1 - p : 1))
 
-  // Word settles in as it rises: fades in and catches up a little extra distance
-  const wordOpacity = useTransform(riseProgress, [0.3, 0.75], [0, 1])
+  // The word is always solid; while rising it travels a little extra distance and settles
   const wordY = useTransform(riseProgress, [0.3, 1], reduceMotion ? [0, 0] : [70, 0])
 
-  const [willChange, setWillChange] = useState(false)
+  // Zoom by shrinking the SVG viewBox around the centre of the O (log space, slight ease-in).
+  // The browser re-renders the vectors at every step, so letters and ring stay sharp,
+  // unlike a CSS scale which magnifies an already-rasterised layer.
+  const svgRef = useRef<SVGSVGElement>(null)
   useEffect(() => {
-    // Promote the layer only while zooming, so it is crisp at rest
-    return zoomProgress.on('change', (p) => setWillChange(p > 0.001 && p < 0.999))
-  }, [zoomProgress])
+    if (!geometry) return
+    const apply = (p: number) => {
+      const svg = svgRef.current
+      if (!svg) return
+      const s = reduceMotion ? 1 : Math.pow(maxScale, easeZoom(p))
+      const w = geometry.vw / s
+      const h = geometry.vh / s
+      const x = geometry.cx - geometry.cx / s
+      const y = geometry.cy - geometry.cy / s
+      svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`)
+    }
+    apply(zoomProgress.get())
+    return zoomProgress.on('change', apply)
+  }, [geometry, maxScale, reduceMotion, zoomProgress])
 
   return (
     <motion.div
@@ -166,59 +176,51 @@ export default function WorkTransition({ geometry, riseProgress, zoomProgress, r
       style={{ visibility: layerVisibility, opacity: layerOpacity }}
     >
       {geometry ? (
-        <motion.div
-          className="absolute inset-0"
-          style={{
-            scale: layerScale,
-            transformOrigin: `${geometry.cx}px ${geometry.cy}px`,
-            willChange: willChange ? 'transform' : 'auto',
-          }}
+        <svg
+          ref={svgRef}
+          width={geometry.vw}
+          height={geometry.vh}
+          viewBox={`0 0 ${geometry.vw} ${geometry.vh}`}
+          preserveAspectRatio="none"
+          className="absolute inset-0 block"
         >
-          <svg
-            width={geometry.vw}
-            height={geometry.vh}
-            viewBox={`0 0 ${geometry.vw} ${geometry.vh}`}
-            className="absolute inset-0 block"
-          >
-            <defs>
-              <mask id="work-o-window" maskUnits="userSpaceOnUse" x="0" y="0" width={geometry.vw} height={geometry.vh}>
-                <rect x="0" y="0" width={geometry.vw} height={geometry.vh} fill="white" />
-                {/* The window opens together with the word fading in */}
-                <motion.circle
-                  cx={geometry.cx}
-                  cy={geometry.cy}
-                  r={geometry.holeRadius}
-                  fill="black"
-                  style={{ y: wordY, opacity: wordOpacity }}
-                />
-              </mask>
-            </defs>
-
-            {/* Dark layer with the O cut out */}
-            <rect x="0" y="0" width={geometry.vw} height={geometry.vh} fill="#212121" mask="url(#work-o-window)" />
-
-            <motion.g style={{ opacity: wordOpacity, y: wordY }}>
-              <g
-                fill={WORK_TEXT_COLOR}
-                fontFamily={geometry.family}
-                fontWeight={700}
-                fontSize={geometry.fontSize}
-              >
-                <text x={geometry.xW} y={geometry.baseline}>W</text>
-                <text x={geometry.xR} y={geometry.baseline}>R</text>
-                <text x={geometry.xK} y={geometry.baseline}>K</text>
-              </g>
-              <circle
+          <defs>
+            <mask id="work-o-window" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000">
+              <rect x="-100000" y="-100000" width="200000" height="200000" fill="white" />
+              <motion.circle
                 cx={geometry.cx}
                 cy={geometry.cy}
-                r={geometry.ringRadius}
-                fill="none"
-                stroke={WORK_RING_COLOR}
-                strokeWidth={geometry.stroke}
+                r={geometry.holeRadius}
+                fill="black"
+                style={{ y: wordY }}
               />
-            </motion.g>
-          </svg>
-        </motion.div>
+            </mask>
+          </defs>
+
+          {/* Solid dark layer with only the O cut out */}
+          <rect x="0" y="0" width={geometry.vw} height={geometry.vh} fill="#212121" mask="url(#work-o-window)" />
+
+          <motion.g style={{ y: wordY }}>
+            <g
+              fill={WORK_TEXT_COLOR}
+              fontFamily={geometry.family}
+              fontWeight={700}
+              fontSize={geometry.fontSize}
+            >
+              <text x={geometry.xW} y={geometry.baseline}>W</text>
+              <text x={geometry.xR} y={geometry.baseline}>R</text>
+              <text x={geometry.xK} y={geometry.baseline}>K</text>
+            </g>
+            <circle
+              cx={geometry.cx}
+              cy={geometry.cy}
+              r={geometry.ringRadius}
+              fill="none"
+              stroke={WORK_RING_COLOR}
+              strokeWidth={geometry.stroke}
+            />
+          </motion.g>
+        </svg>
       ) : (
         <div className="absolute inset-0 bg-[#212121]" />
       )}

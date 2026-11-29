@@ -260,6 +260,8 @@ interface OrchestratedSectionProps {
   scrollBuffer?: number
   // Extra scroll distance the nav adds when jumping to this section (e.g. past an intro transition)
   navOffset?: number
+  // 'shade' sections darken as they exit; set false to keep the track/pinning without the darkening
+  exitShade?: boolean
 }
 
 function OrchestratedSection({
@@ -275,6 +277,7 @@ function OrchestratedSection({
   dynamicHeight = false,
   scrollBuffer = 500,
   navOffset,
+  exitShade = true,
 }: OrchestratedSectionProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -380,7 +383,7 @@ function OrchestratedSection({
   const exitShadeOpacity = useTransform(
     exitProgress,
     [0.3, 0.98],
-    [0, exitType === 'shade' ? 0.85 : 0]
+    [0, exitType === 'shade' && exitShade ? 0.85 : 0]
   )
 
   const { scrollYProgress: selfScrollProgress } = useScroll({
@@ -511,36 +514,9 @@ function WorkToProjects({ projects }: { projects: Project[] }) {
     reduceMotion ? 1 : 0.85 + 0.15 * easeZoom(p)
   )
 
-  // Framing: at rest the window shows the "Selected work" heading and the top of the first
-  // project. Projects is shifted so that point sits in the O, and the shift eases out with the zoom.
-  const projectsRef = useRef<HTMLDivElement>(null)
-  const [focusY, setFocusY] = useState<number | null>(null)
-  useEffect(() => {
-    const measure = () => {
-      const wrap = projectsRef.current
-      const heading = wrap?.querySelector('#projects h2')
-      const firstProject = wrap?.querySelector('[id^="project-"]')
-      if (!wrap || !heading || !firstProject) return
-      const s = projectsScale.get() || 1
-      const top = wrap.getBoundingClientRect().top
-      const headingTop = (heading.getBoundingClientRect().top - top) / s
-      const projectTop = (firstProject.getBoundingClientRect().top - top) / s
-      const headingHeight = heading.getBoundingClientRect().height / s
-      // A little below the heading's centre, so the line under it peeks in too
-      setFocusY(Math.min(projectTop, headingTop + headingHeight * 0.75))
-    }
-    measure()
-    document.fonts?.ready.then(measure)
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [geometry, projectsScale])
-
-  const projectsY = useTransform(zoomProgress, (p) => {
-    if (reduceMotion || !geometry || focusY === null) return 0
-    const e = easeZoom(p)
-    const s = 0.85 + 0.15 * e
-    return (geometry.cy - focusY) * s * (1 - e)
-  })
+  // Through the O only the animated background shows at first; the Projects content
+  // fades in as the window opens up.
+  const projectsContentOpacity = useTransform(zoomProgress, [0.2, 0.75], [0, 1])
 
   return (
     <>
@@ -563,18 +539,17 @@ function WorkToProjects({ projects }: { projects: Project[] }) {
         marginTop={`-${trackHeight}px`}
         scrollBuffer={zoomLength - viewport.vh}
         navOffset={zoomLength}
+        exitShade={false}
         disableRotate
         alignTop
       >
         <motion.div
-          ref={projectsRef}
           style={{
             scale: projectsScale,
-            y: projectsY,
             transformOrigin: geometry ? `${geometry.cx}px ${geometry.cy}px` : '50% 50vh',
           }}
         >
-          <ProjectsSection projects={projects} />
+          <ProjectsSection projects={projects} contentOpacity={projectsContentOpacity} />
         </motion.div>
       </OrchestratedSection>
     </>

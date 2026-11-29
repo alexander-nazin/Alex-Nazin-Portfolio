@@ -1,12 +1,14 @@
 'use client'
 import { useRef, useState, useEffect, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, type MotionValue } from 'framer-motion'
 import { useInView } from 'react-intersection-observer'
 import type { Project } from './portfolio-app'
 import AnimatedBg from './animated-bg'
 
 interface Props {
   projects: Project[]
+  /** Opacity of the section content (not the background), driven by the WORK transition */
+  contentOpacity?: MotionValue<number>
 }
 
 const COMPANY_NAMES: Record<number, string> = {
@@ -230,7 +232,7 @@ function ProjectRow({
   )
 }
 
-export default function ProjectsSection({ projects }: Props) {
+export default function ProjectsSection({ projects, contentOpacity }: Props) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const [isOpen, setIsOpen] = useState(false)
@@ -350,7 +352,7 @@ export default function ProjectsSection({ projects }: Props) {
         </div>
       </div>
       {/* Container wrapper stretched fluid wide to align with Services and About headers */}
-      <div className="w-full px-8 md:px-12 lg:px-16 xl:px-20 relative">
+      <motion.div className="w-full px-8 md:px-12 lg:px-16 xl:px-20 relative" style={{ opacity: contentOpacity }}>
         
         {/* ------------------------------------------------------------
             MOBILE ONLY: STICKY CENTER DROPDOWN SELECTOR (Animate in when active)
@@ -514,7 +516,7 @@ export default function ProjectsSection({ projects }: Props) {
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* ------------------------------------------------------------
           MOBILE ONLY: PREMIUM SLIDE-UP BOTTOM SHEET FOR PROJECT DETAILS
