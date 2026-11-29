@@ -9,6 +9,11 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      screens: {
+        // Short desktop viewports (e.g. 1280x720, 1366x768): tighter vertical rhythm.
+        // Defined in extend so it is emitted after the width breakpoints and wins over them.
+        short: { raw: '(min-width: 1024px) and (max-height: 860px)' },
+      },
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
         heading: ['var(--font-heading)', 'var(--font-sans)', 'sans-serif'],

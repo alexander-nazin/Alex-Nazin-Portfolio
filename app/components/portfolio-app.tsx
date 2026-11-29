@@ -252,7 +252,9 @@ interface OrchestratedSectionProps {
   trackHeight?: string
   marginTop?: string
   disableRotate?: boolean
-  alignTop?: boolean
+  // true: always pin at top. 'fit': pin at top only while the content fits the viewport
+  // (allowing a small overflow); taller content pins by its bottom edge so it can all be read.
+  alignTop?: boolean | 'fit'
   entryUnshade?: boolean
   dynamicHeight?: boolean
   scrollBuffer?: number
@@ -396,8 +398,10 @@ function OrchestratedSection({
     ? (contentHeight + viewportHeight + scrollBuffer) + 'px'
     : undefined
 
-  const stickyTop = (exitType === 'shade' && contentHeight > viewportHeight && !alignTop)
-    ? (viewportHeight - contentHeight) + 'px'
+  const overflow = contentHeight - viewportHeight
+  const pinTop = alignTop === true || (alignTop === 'fit' && overflow <= 40)
+  const stickyTop = (exitType === 'shade' && overflow > 0 && !pinTop)
+    ? -overflow + 'px'
     : '0px'
 
   const transitionClass = dynamicHeight
@@ -491,8 +495,8 @@ export default function PortfolioApp() {
           exitType="shade"
           trackHeight="230vh"
           dynamicHeight={true}
-          alignTop={true} // Forces the sticky container to stick exactly at the top (top: 0) instead of floating or sliding
-          scrollBuffer={1450} // Increased scroll buffer for delayed Services entry
+          alignTop="fit" // Pins at top while About fits the screen; on taller (mobile) layouts pins by its bottom so the whole text is readable
+          scrollBuffer={700} // Hold time on About before Services slides over (single text block, no swap)
         >
           <AboutSection />
         </OrchestratedSection>
