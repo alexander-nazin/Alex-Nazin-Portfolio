@@ -341,6 +341,8 @@ function ServiceCard({
           transformPerspective: '1200px',
           transformStyle: 'preserve-3d',
           transformOrigin: 'center center',
+          // Composite transform + blur/brightness on the GPU instead of repainting each frame
+          willChange: 'transform, filter',
         }}
         className="relative overflow-visible rounded-2xl shadow-[0_12px_40px_-12px_rgba(0,0,0,0.2)]"
       >

@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion'
+import { motion, useScroll, useTransform, useReducedMotion, frame, cancelFrame } from 'framer-motion'
 import Lenis from 'lenis'
 import LandingSection from './landing-section'
 import AboutSection from './about-section'
@@ -459,7 +459,7 @@ function OrchestratedSection({
  *    The dark layer scrolls up naturally after Services, so WORK rises to the middle of the screen.
  *  - zoom: the layer is pinned for `zoomLength` px and scales into the O.
  * Projects' track starts at the same point as the transition track (negative margin), so Projects
- * is pinned at the top of the screen for exactly the zoom and starts scrolling the moment it ends.
+ * is pinned at the top of the screen for the zoom plus a short hold, then scrolls normally.
  */
 function WorkToProjects({ projects }: { projects: Project[] }) {
   const trackRef = useRef<HTMLDivElement>(null)
@@ -498,6 +498,9 @@ function WorkToProjects({ projects }: { projects: Project[] }) {
   }, [viewport])
 
   const zoomLength = Math.round(viewport.vh * (viewport.isMobile ? 0.8 : 1))
+  // After the O has fully opened, Projects stays pinned for a moment so its title can be read
+  // before normal scrolling takes over.
+  const holdLength = Math.round(viewport.vh * (viewport.isMobile ? 0.3 : 0.4))
   const trackHeight = viewport.vh + zoomLength
 
   const { scrollYProgress: zoomProgress } = useScroll({
@@ -537,7 +540,7 @@ function WorkToProjects({ projects }: { projects: Project[] }) {
         zIndex={4}
         exitType="shade"
         marginTop={`-${trackHeight}px`}
-        scrollBuffer={zoomLength - viewport.vh}
+        scrollBuffer={zoomLength + holdLength - viewport.vh}
         navOffset={zoomLength}
         exitShade={false}
         disableRotate
@@ -575,14 +578,34 @@ export default function PortfolioApp() {
       (window as any).lenis = lenis
     }
 
-    function raf(time: number) {
-      lenis.raf(time)
-      requestAnimationFrame(raf)
+    // Drive Lenis from Framer Motion's frame loop (read step) instead of a separate rAF loop,
+    // and tell Framer about each scroll change straight away. Otherwise Framer only hears about
+    // the scroll from the browser's scroll event one frame later, so scroll-linked transforms
+    // (e.g. the stacked Services cards) lag one frame behind native sticky positioning and
+    // visibly stick, then jump.
+    // Only forward scrolls that Lenis makes during its own tick. Native scrolls (touch, keyboard,
+    // scrollbar) already reach Framer via the browser event, and re-dispatching them would loop
+    // back into Lenis's native scroll handler.
+    let inTick = false
+    let notifying = false
+    const notifyScroll = () => {
+      // (also skip the final emit after a smooth scroll ends, when Lenis has already reset)
+      if (!inTick || notifying || lenis.isScrolling !== 'smooth') return
+      notifying = true
+      window.dispatchEvent(new Event('scroll'))
+      notifying = false
     }
-
-    requestAnimationFrame(raf)
+    lenis.on('scroll', notifyScroll)
+    const tick = ({ timestamp }: { timestamp: number }) => {
+      inTick = true
+      lenis.raf(timestamp)
+      inTick = false
+    }
+    frame.read(tick, true)
 
     return () => {
+      cancelFrame(tick)
+      lenis.off('scroll', notifyScroll)
       lenis.destroy()
       if (typeof window !== 'undefined') {
         delete (window as any).lenis
