@@ -25,7 +25,7 @@ const playfair = Playfair_Display({
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXTAUTH_URL || 'https://alex-nazin-portfolio.vercel.app'),
+  metadataBase: new URL('https://alex-nazin-portfolio.vercel.app'),
   title: 'Alex Nazin — Freelance Learning Designer',
   description: 'I design and build creative learning experiences that actually work. Your universal partner for end-to-end instructional design.',
   keywords: [
