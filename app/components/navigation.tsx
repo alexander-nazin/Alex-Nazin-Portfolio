@@ -57,12 +57,14 @@ export default function Navigation() {
     }
     const target = current || el
     // Access global Lenis smooth scrolling instance
+    // Sections can ask to land past an intro transition (Projects lands after the WORK zoom)
+    const navOffset = Number(target.dataset.navOffset || 0)
+    const targetY = target.getBoundingClientRect().top + window.pageYOffset + navOffset
     const globalLenis = (window as any).lenis
     if (globalLenis) {
-      globalLenis.scrollTo(target, { immediate: true })
+      globalLenis.scrollTo(targetY, { immediate: true })
     } else {
-      const rect = target.getBoundingClientRect()
-      window.scrollTo({ top: rect.top + window.pageYOffset, behavior: 'auto' })
+      window.scrollTo({ top: targetY, behavior: 'auto' })
     }
   }
 

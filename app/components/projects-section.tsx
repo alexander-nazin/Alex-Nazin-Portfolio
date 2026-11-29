@@ -3,6 +3,7 @@ import { useRef, useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useInView } from 'react-intersection-observer'
 import type { Project } from './portfolio-app'
+import AnimatedBg from './animated-bg'
 
 interface Props {
   projects: Project[]
@@ -341,6 +342,13 @@ export default function ProjectsSection({ projects }: Props) {
 
   return (
     <div id="projects" className="relative text-white py-16 md:py-24">
+      {/* Animated background, pinned behind the whole section while it scrolls */}
+      <div className="absolute inset-0 pointer-events-none" aria-hidden>
+        <div className="sticky top-0 h-[100lvh] w-full overflow-hidden bg-[#212121]">
+          <AnimatedBg />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#212121]/30 via-transparent to-[#212121]/50" />
+        </div>
+      </div>
       {/* Container wrapper stretched fluid wide to align with Services and About headers */}
       <div className="w-full px-8 md:px-12 lg:px-16 xl:px-20 relative">
         

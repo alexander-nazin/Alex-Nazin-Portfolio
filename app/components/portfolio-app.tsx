@@ -1,12 +1,13 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import { motion, useScroll, useTransform } from 'framer-motion'
+import { motion, useScroll, useTransform, useReducedMotion } from 'framer-motion'
 import Lenis from 'lenis'
 import LandingSection from './landing-section'
 import AboutSection from './about-section'
 import ServicesSection from './services-section'
 import ProjectsSection from './projects-section'
 import ContactSection from './contact-section'
+import WorkTransition, { computeWorkGeometry, easeZoom, type WorkGeometry } from './work-transition'
 import Navigation from './navigation'
 
 export interface Project {
@@ -257,6 +258,8 @@ interface OrchestratedSectionProps {
   entryUnshade?: boolean
   dynamicHeight?: boolean
   scrollBuffer?: number
+  // Extra scroll distance the nav adds when jumping to this section (e.g. past an intro transition)
+  navOffset?: number
 }
 
 function OrchestratedSection({
@@ -271,6 +274,7 @@ function OrchestratedSection({
   entryUnshade = false,
   dynamicHeight = false,
   scrollBuffer = 500,
+  navOffset,
 }: OrchestratedSectionProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -410,6 +414,7 @@ function OrchestratedSection({
   return (
     <div
       ref={containerRef}
+      data-nav-offset={navOffset}
       style={{
         zIndex,
         height: resolvedTrackHeight,
@@ -440,6 +445,139 @@ function OrchestratedSection({
         </motion.div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Services -> Projects: the WORK transition track plus the Projects section pinned underneath it.
+ *
+ * Timeline (scroll distances):
+ *  - rise: the transition track's top travels from the bottom of the screen to the top (1 viewport).
+ *    The dark layer scrolls up naturally after Services, so WORK rises to the middle of the screen.
+ *  - zoom: the layer is pinned for `zoomLength` px and scales into the O.
+ * Projects' track starts at the same point as the transition track (negative margin), so Projects
+ * is pinned at the top of the screen for exactly the zoom and starts scrolling the moment it ends.
+ */
+function WorkToProjects({ projects }: { projects: Project[] }) {
+  const trackRef = useRef<HTMLDivElement>(null)
+  const reduceMotion = useReducedMotion() ?? false
+  const [viewport, setViewport] = useState({ vw: 1440, vh: 800, isMobile: false })
+  const [geometry, setGeometry] = useState<WorkGeometry | null>(null)
+
+  useEffect(() => {
+    let last = { w: window.innerWidth, h: window.innerHeight }
+    const update = (force = false) => {
+      const w = window.innerWidth
+      const h = window.innerHeight
+      const isMobile = w < 768
+      // Same rule as OrchestratedSection: ignore small mobile toolbar height changes
+      if (!force && isMobile && w === last.w && Math.abs(h - last.h) <= 100) return
+      last = { w, h }
+      setViewport({ vw: w, vh: h, isMobile })
+    }
+    update(true)
+    const onResize = () => update()
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    const run = () => {
+      if (!cancelled) setGeometry(computeWorkGeometry(viewport.vw, viewport.vh, viewport.isMobile))
+    }
+    run()
+    // Re-measure once the heading font has loaded
+    document.fonts?.ready.then(run)
+    return () => {
+      cancelled = true
+    }
+  }, [viewport])
+
+  const zoomLength = Math.round(viewport.vh * (viewport.isMobile ? 0.8 : 1))
+  const trackHeight = viewport.vh + zoomLength
+
+  const { scrollYProgress: zoomProgress } = useScroll({
+    target: trackRef,
+    offset: ['start start', 'end end'],
+  })
+  const { scrollYProgress: riseProgress } = useScroll({
+    target: trackRef,
+    offset: ['start end', 'start start'],
+  })
+
+  // Parallax depth: Projects seen through the window grows from 0.85 to 1 with the zoom
+  const projectsScale = useTransform(zoomProgress, (p) =>
+    reduceMotion ? 1 : 0.85 + 0.15 * easeZoom(p)
+  )
+
+  // Framing: at rest the window shows the "Selected work" heading and the top of the first
+  // project. Projects is shifted so that point sits in the O, and the shift eases out with the zoom.
+  const projectsRef = useRef<HTMLDivElement>(null)
+  const [focusY, setFocusY] = useState<number | null>(null)
+  useEffect(() => {
+    const measure = () => {
+      const wrap = projectsRef.current
+      const heading = wrap?.querySelector('#projects h2')
+      const firstProject = wrap?.querySelector('[id^="project-"]')
+      if (!wrap || !heading || !firstProject) return
+      const s = projectsScale.get() || 1
+      const top = wrap.getBoundingClientRect().top
+      const headingTop = (heading.getBoundingClientRect().top - top) / s
+      const projectTop = (firstProject.getBoundingClientRect().top - top) / s
+      const headingHeight = heading.getBoundingClientRect().height / s
+      // A little below the heading's centre, so the line under it peeks in too
+      setFocusY(Math.min(projectTop, headingTop + headingHeight * 0.75))
+    }
+    measure()
+    document.fonts?.ready.then(measure)
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [geometry, projectsScale])
+
+  const projectsY = useTransform(zoomProgress, (p) => {
+    if (reduceMotion || !geometry || focusY === null) return 0
+    const e = easeZoom(p)
+    const s = 0.85 + 0.15 * e
+    return (geometry.cy - focusY) * s * (1 - e)
+  })
+
+  return (
+    <>
+      <div ref={trackRef} className="relative w-full" style={{ height: trackHeight, zIndex: 5 }}>
+        <div className="sticky top-0 w-full overflow-hidden" style={{ height: viewport.vh }}>
+          <WorkTransition
+            geometry={geometry}
+            riseProgress={riseProgress}
+            zoomProgress={zoomProgress}
+            reduceMotion={reduceMotion}
+          />
+        </div>
+      </div>
+
+      {/* Projects starts under the transition track and stays pinned for exactly the zoom.
+      dynamicHeight remains false (default) so its collapsibles stay jump-free. */}
+      <OrchestratedSection
+        zIndex={4}
+        exitType="shade"
+        marginTop={`-${trackHeight}px`}
+        scrollBuffer={zoomLength - viewport.vh}
+        navOffset={zoomLength}
+        disableRotate
+        alignTop
+      >
+        <motion.div
+          ref={projectsRef}
+          style={{
+            scale: projectsScale,
+            y: projectsY,
+            transformOrigin: geometry ? `${geometry.cx}px ${geometry.cy}px` : '50% 50vh',
+          }}
+        >
+          <ProjectsSection projects={projects} />
+        </motion.div>
+      </OrchestratedSection>
+    </>
   )
 }
 
@@ -504,17 +642,7 @@ export default function PortfolioApp() {
           <ServicesSection />
         </OrchestratedSection>
 
-        {/* dynamicHeight remains false (default) here so the project section is
-        unaffected by dynamic offsets, leaving its collapsibles jump-free */}
-        <OrchestratedSection
-          zIndex={4}
-          exitType="shade"
-          trackHeight="200vh"
-          disableRotate
-          alignTop
-        >
-          <ProjectsSection projects={PROJECTS} />
-        </OrchestratedSection>
+        <WorkToProjects projects={PROJECTS} />
 
         <ContactSection />
       </main>
