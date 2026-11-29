@@ -4,6 +4,7 @@ import { motion, AnimatePresence, type MotionValue } from 'framer-motion'
 import { useInView } from 'react-intersection-observer'
 import type { Project } from './portfolio-app'
 import AnimatedBg from './animated-bg'
+import { isLenisSyncEvent } from './scroll-sync'
 
 interface Props {
   projects: Project[]
@@ -307,8 +308,15 @@ export default function ProjectsSection({ projects, contentOpacity }: Props) {
     }
   }
 
-  const updateActiveIndex = useCallback(() => {
+  const updateActiveIndex = useCallback((e?: Event) => {
+    if (isLenisSyncEvent(e)) return
     if (isScrollingRef.current) return
+    // Skip the per-project layout reads while the section is nowhere near the screen
+    const section = document.getElementById('projects')
+    if (section) {
+      const r = section.getBoundingClientRect()
+      if (r.top > window.innerHeight || r.bottom < 0) return
+    }
     const lineY = isMobile ? 220 : 350
     let currentActive: number | null = null
     const isAtBottom = window.innerHeight + window.pageYOffset >= document.documentElement.scrollHeight - 15

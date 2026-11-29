@@ -7,8 +7,19 @@ import { useEffect, useRef } from 'react'
  * geometric shapes, and subtle accents matching the site palette.
  * Uses canvas for smooth 60fps animation.
  */
-export default function AnimatedBg() {
+interface AnimatedBgProps {
+  /**
+   * Extra visibility check run each frame. The canvas also pauses on its own when it is
+   * outside the viewport; this covers cases where it is in the viewport but fully covered
+   * by other sections (e.g. the landing background pinned behind the whole page).
+   */
+  isVisible?: () => boolean
+}
+
+export default function AnimatedBg({ isVisible }: AnimatedBgProps = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const isVisibleRef = useRef(isVisible)
+  isVisibleRef.current = isVisible
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -69,7 +80,18 @@ export default function AnimatedBg() {
 
     let time = 0
 
+    // Pause drawing while off-screen: each frame is a full-screen redraw + texture upload
+    let inViewport = true
+    const observer = new IntersectionObserver(([entry]) => {
+      inViewport = entry.isIntersecting
+    })
+    observer.observe(canvas)
+
     const draw = () => {
+      if (!inViewport || (isVisibleRef.current && !isVisibleRef.current())) {
+        animId = requestAnimationFrame(draw)
+        return
+      }
       time += 1
       ctx.fillStyle = DARK
       ctx.fillRect(0, 0, w, h)
@@ -178,6 +200,7 @@ export default function AnimatedBg() {
 
     return () => {
       cancelAnimationFrame(animId)
+      observer.disconnect()
       window.removeEventListener('resize', resize)
     }
   }, [])

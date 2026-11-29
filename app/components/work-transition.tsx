@@ -131,23 +131,18 @@ export function easeZoom(p: number) {
 
 interface Props {
   geometry: WorkGeometry | null
-  /** 0 -> 1 while the layer rises from the bottom of the screen to its pinned position */
-  riseProgress: MotionValue<number>
   /** 0 -> 1 across the pinned zoom */
   zoomProgress: MotionValue<number>
   reduceMotion: boolean
 }
 
-export default function WorkTransition({ geometry, riseProgress, zoomProgress, reduceMotion }: Props) {
+export default function WorkTransition({ geometry, zoomProgress, reduceMotion }: Props) {
   const maxScale = geometry?.maxScale ?? 20
 
-  // Zoom in log space so it feels like constant forward motion, accelerating slightly
-  // The layer is removed once the ring has cleared the screen
+  // The layer is removed once the ring has cleared the screen. While rising, the word simply
+  // scrolls up with the page (no per-frame animation), which the browser does for free.
   const layerVisibility = useTransform(zoomProgress, (p) => (p >= 0.999 ? 'hidden' : 'visible'))
   const layerOpacity = useTransform(zoomProgress, (p) => (reduceMotion ? 1 - p : 1))
-
-  // The word is always solid; while rising it travels a little extra distance and settles
-  const wordY = useTransform(riseProgress, [0.3, 1], reduceMotion ? [0, 0] : [70, 0])
 
   // Zoom by shrinking the SVG viewBox around the centre of the O (log space, slight ease-in).
   // The browser re-renders the vectors at every step, so letters and ring stay sharp,
@@ -187,20 +182,14 @@ export default function WorkTransition({ geometry, riseProgress, zoomProgress, r
           <defs>
             <mask id="work-o-window" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000">
               <rect x="-100000" y="-100000" width="200000" height="200000" fill="white" />
-              <motion.circle
-                cx={geometry.cx}
-                cy={geometry.cy}
-                r={geometry.holeRadius}
-                fill="black"
-                style={{ y: wordY }}
-              />
+              <circle cx={geometry.cx} cy={geometry.cy} r={geometry.holeRadius} fill="black" />
             </mask>
           </defs>
 
           {/* Solid dark layer with only the O cut out */}
           <rect x="0" y="0" width={geometry.vw} height={geometry.vh} fill="#212121" mask="url(#work-o-window)" />
 
-          <motion.g style={{ y: wordY }}>
+          <g>
             <g
               fill={WORK_TEXT_COLOR}
               fontFamily={geometry.family}
@@ -219,7 +208,7 @@ export default function WorkTransition({ geometry, riseProgress, zoomProgress, r
               stroke={WORK_RING_COLOR}
               strokeWidth={geometry.stroke}
             />
-          </motion.g>
+          </g>
         </svg>
       ) : (
         <div className="absolute inset-0 bg-[#212121]" />

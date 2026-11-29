@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { isLenisSyncEvent } from './scroll-sync'
 
 const NAV_ITEMS = [
   { label: 'About', href: '#about' },
@@ -19,7 +20,8 @@ export default function Navigation() {
   const nameLetters = Array.from("ALEX NAZIN")
 
   useEffect(() => {
-    const handleScroll = () => {
+    const handleScroll = (e?: Event) => {
+      if (isLenisSyncEvent(e)) return
       setScrolled(window.scrollY > 100)
 
       const aboutEl = document.getElementById('about')

@@ -9,6 +9,7 @@ import ProjectsSection from './projects-section'
 import ContactSection from './contact-section'
 import WorkTransition, { computeWorkGeometry, easeZoom, type WorkGeometry } from './work-transition'
 import Navigation from './navigation'
+import { createLenisSyncEvent } from './scroll-sync'
 
 export interface Project {
   id: number
@@ -507,10 +508,6 @@ function WorkToProjects({ projects }: { projects: Project[] }) {
     target: trackRef,
     offset: ['start start', 'end end'],
   })
-  const { scrollYProgress: riseProgress } = useScroll({
-    target: trackRef,
-    offset: ['start end', 'start start'],
-  })
 
   // Parallax depth: Projects seen through the window grows from 0.85 to 1 with the zoom
   const projectsScale = useTransform(zoomProgress, (p) =>
@@ -527,7 +524,6 @@ function WorkToProjects({ projects }: { projects: Project[] }) {
         <div className="sticky top-0 w-full overflow-hidden" style={{ height: viewport.vh }}>
           <WorkTransition
             geometry={geometry}
-            riseProgress={riseProgress}
             zoomProgress={zoomProgress}
             reduceMotion={reduceMotion}
           />
@@ -592,7 +588,7 @@ export default function PortfolioApp() {
       // (also skip the final emit after a smooth scroll ends, when Lenis has already reset)
       if (!inTick || notifying || lenis.isScrolling !== 'smooth') return
       notifying = true
-      window.dispatchEvent(new Event('scroll'))
+      window.dispatchEvent(createLenisSyncEvent())
       notifying = false
     }
     lenis.on('scroll', notifyScroll)

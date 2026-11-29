@@ -3,6 +3,13 @@ import { motion, useScroll, useTransform } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import AnimatedBg from './animated-bg'
 
+/** The landing section is pinned behind the whole page; it only shows at the top and around Contact. */
+function landingBgVisible() {
+  if (window.scrollY < window.innerHeight * 1.1) return true
+  const contact = document.getElementById('contact')
+  return !!contact && contact.getBoundingClientRect().top < window.innerHeight
+}
+
 export default function LandingSection() {
   const { scrollY } = useScroll()
   
@@ -41,7 +48,7 @@ export default function LandingSection() {
     >
       {/* Animated pattern background */}
       <div className="absolute inset-0">
-        <AnimatedBg />
+        <AnimatedBg isVisible={landingBgVisible} />
         <div className="absolute inset-0 bg-gradient-to-b from-[#212121]/30 via-transparent to-[#212121]/50" />
       </div>
       

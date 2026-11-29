@@ -9,6 +9,7 @@ import {
   type MotionValue,
 } from 'framer-motion'
 import { useRef, useState, useEffect, useCallback } from 'react'
+import { isLenisSyncEvent } from './scroll-sync'
 import {
   Search,
   Target,
@@ -555,7 +556,8 @@ export default function ServicesSection() {
   // Auto-reset: an open card flips back once the next card starts sliding over it.
   // The last card flips back once it starts leaving (the section starts exiting).
   useEffect(() => {
-    const check = () => {
+    const check = (e?: Event) => {
+      if (isLenisSyncEvent(e)) return
       const i = openIndexRef.current
       if (i === null) return
       const card = cardEls.current[i]
