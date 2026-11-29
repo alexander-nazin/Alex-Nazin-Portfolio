@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from 'framer-motion'
 const NAV_ITEMS = [
   { label: 'About', href: '#about' },
   { label: 'Services', href: '#services' },
-  { label: 'Tools', href: '#tools' },
   { label: 'Projects', href: '#projects' },
   { label: 'Contact', href: '#contact' },
 ]
@@ -24,7 +23,6 @@ export default function Navigation() {
       setScrolled(window.scrollY > 100)
 
       const aboutEl = document.getElementById('about')
-      const toolsEl = document.getElementById('tools')
       let light = false
       const navHeight = 64
 
@@ -33,17 +31,6 @@ export default function Navigation() {
         const rect = aboutEl.getBoundingClientRect()
         if (rect.top <= navHeight && rect.bottom >= 0) {
           light = true
-        }
-      }
-
-      // Detect if we are currently scrolling over the Tools section's white background transition
-      if (toolsEl) {
-        const rect = toolsEl.getBoundingClientRect()
-        if (rect.top <= navHeight && rect.bottom >= 0) {
-          const scrollProgress = -rect.top / (rect.height - window.innerHeight)
-          if (scrollProgress >= 0.46) {
-            light = true
-          }
         }
       }
 
@@ -72,36 +59,10 @@ export default function Navigation() {
     // Access global Lenis smooth scrolling instance
     const globalLenis = (window as any).lenis
     if (globalLenis) {
-      if (href === '#projects') {
-        // Because Tools covers Projects for the first 100vh, we scroll past this
-        // covered segment to the revealed section (absoluteTop + 100vh)
-        const rect = target.getBoundingClientRect()
-        const absoluteTop = rect.top + window.pageYOffset
-        const targetScrollY = absoluteTop + window.innerHeight
-        globalLenis.scrollTo(targetScrollY, {
-          immediate: true,
-        })
-      } else {
-        globalLenis.scrollTo(target, {
-          immediate: true,
-        })
-      }
+      globalLenis.scrollTo(target, { immediate: true })
     } else {
-      if (href === '#projects') {
-        const rect = target.getBoundingClientRect()
-        const absoluteTop = rect.top + window.pageYOffset
-        window.scrollTo({
-          top: absoluteTop + window.innerHeight,
-          behavior: 'auto',
-        })
-      } else {
-        const rect = target.getBoundingClientRect()
-        const absoluteTop = rect.top + window.pageYOffset
-        window.scrollTo({
-          top: absoluteTop,
-          behavior: 'auto',
-        })
-      }
+      const rect = target.getBoundingClientRect()
+      window.scrollTo({ top: rect.top + window.pageYOffset, behavior: 'auto' })
     }
   }
 

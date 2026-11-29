@@ -6,7 +6,6 @@ import LandingSection from './landing-section'
 import AboutSection from './about-section'
 import ServicesSection from './services-section'
 import ProjectsSection from './projects-section'
-import ToolsSection from './tools-section'
 import ContactSection from './contact-section'
 import Navigation from './navigation'
 
@@ -505,20 +504,14 @@ export default function PortfolioApp() {
           <ServicesSection />
         </OrchestratedSection>
 
-        <OrchestratedSection zIndex={5} exitType="none" disableRotate>
-          <ToolsSection />
-        </OrchestratedSection>
-
         {/* dynamicHeight remains false (default) here so the project section is
         unaffected by dynamic offsets, leaving its collapsibles jump-free */}
         <OrchestratedSection
           zIndex={4}
           exitType="shade"
           trackHeight="200vh"
-          marginTop="-100svh"
           disableRotate
           alignTop
-          entryUnshade
         >
           <ProjectsSection projects={PROJECTS} />
         </OrchestratedSection>
