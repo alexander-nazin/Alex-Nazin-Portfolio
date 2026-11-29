@@ -253,9 +253,7 @@ interface OrchestratedSectionProps {
   trackHeight?: string
   marginTop?: string
   disableRotate?: boolean
-  // true: always pin at top. 'fit': pin at top only while the content fits the viewport
-  // (allowing a small overflow); taller content pins by its bottom edge so it can all be read.
-  alignTop?: boolean | 'fit'
+  alignTop?: boolean
   entryUnshade?: boolean
   dynamicHeight?: boolean
   scrollBuffer?: number
@@ -405,10 +403,8 @@ function OrchestratedSection({
     ? (contentHeight + viewportHeight + scrollBuffer) + 'px'
     : undefined
 
-  const overflow = contentHeight - viewportHeight
-  const pinTop = alignTop === true || (alignTop === 'fit' && overflow <= 40)
-  const stickyTop = (exitType === 'shade' && overflow > 0 && !pinTop)
-    ? -overflow + 'px'
+  const stickyTop = (exitType === 'shade' && contentHeight > viewportHeight && !alignTop)
+    ? (viewportHeight - contentHeight) + 'px'
     : '0px'
 
   const transitionClass = dynamicHeight
@@ -468,6 +464,22 @@ function WorkToProjects({ projects }: { projects: Project[] }) {
   const [viewport, setViewport] = useState({ vw: 1440, vh: 800, isMobile: false })
   const [geometry, setGeometry] = useState<WorkGeometry | null>(null)
 
+  // The pinned stage is 100lvh tall: the viewport height with the mobile address bar hidden.
+  // innerHeight is measured with the bar showing, so a stage sized from it left a gap at the
+  // bottom once the bar hid on scroll. lvh doesn't change while scrolling, so it is also stable.
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [stageHeight, setStageHeight] = useState<number | null>(null)
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el) return
+    const measure = () => setStageHeight(el.offsetHeight)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const stageH = stageHeight ?? viewport.vh
+
   useEffect(() => {
     let last = { w: window.innerWidth, h: window.innerHeight }
     const update = (force = false) => {
@@ -488,7 +500,7 @@ function WorkToProjects({ projects }: { projects: Project[] }) {
   useEffect(() => {
     let cancelled = false
     const run = () => {
-      if (!cancelled) setGeometry(computeWorkGeometry(viewport.vw, viewport.vh, viewport.isMobile))
+      if (!cancelled) setGeometry(computeWorkGeometry(viewport.vw, stageH, viewport.isMobile))
     }
     run()
     // Re-measure once the heading font has loaded
@@ -496,13 +508,14 @@ function WorkToProjects({ projects }: { projects: Project[] }) {
     return () => {
       cancelled = true
     }
-  }, [viewport])
+  }, [viewport, stageH])
 
   const zoomLength = Math.round(viewport.vh * (viewport.isMobile ? 0.8 : 1))
   // After the O has fully opened, Projects stays pinned for a moment so its title can be read
   // before normal scrolling takes over.
-  const holdLength = Math.round(viewport.vh * (viewport.isMobile ? 0.3 : 0.4))
-  const trackHeight = viewport.vh + zoomLength
+  // (on mobile the hold also absorbs the address-bar difference between lvh and the visible height)
+  const holdLength = Math.round(viewport.vh * 0.4)
+  const trackHeight = stageH + zoomLength
 
   const { scrollYProgress: zoomProgress } = useScroll({
     target: trackRef,
@@ -521,7 +534,7 @@ function WorkToProjects({ projects }: { projects: Project[] }) {
   return (
     <>
       <div ref={trackRef} className="relative w-full" style={{ height: trackHeight, zIndex: 5 }}>
-        <div className="sticky top-0 w-full overflow-hidden" style={{ height: viewport.vh }}>
+        <div ref={stageRef} className="sticky top-0 w-full overflow-hidden" style={{ height: '100lvh' }}>
           <WorkTransition
             geometry={geometry}
             zoomProgress={zoomProgress}
@@ -626,7 +639,7 @@ export default function PortfolioApp() {
           exitType="shade"
           trackHeight="230vh"
           dynamicHeight={true}
-          alignTop="fit" // Pins at top while About fits the screen; on taller (mobile) layouts pins by its bottom so the whole text is readable
+          alignTop // Pins at the top; the mobile layout is sized to fit the smallest viewport
           scrollBuffer={700} // Hold time on About before Services slides over (single text block, no swap)
         >
           <AboutSection />
