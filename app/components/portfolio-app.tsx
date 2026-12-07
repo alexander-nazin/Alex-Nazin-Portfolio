@@ -622,10 +622,6 @@ export default function PortfolioApp() {
     }
   }, [mounted])
 
-  if (!mounted) {
-    return <div className="min-h-screen bg-[#212121]" />
-  }
-
   return (
     <div className="relative min-h-screen w-full max-w-full overflow-x-clip">
       <Navigation />
